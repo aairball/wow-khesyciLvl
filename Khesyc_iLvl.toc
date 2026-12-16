@@ -1,0 +1,8 @@
+## Interface: 120105
+## Title: Khes'yc iLvl
+## Author: A. L. Hardy
+## Version: 5.5.261013
+##SavedVariables: ki_showTooltip, ki_addLine, ki_showWeapons, ki_showCharacter, ki_showLevel, ki_showDura, ki_showGems, ki_showMPlusRating, ki_useCompareColors
+
+Khesyc_iLvl_Settings.lua
+Khesyc_iLvl.lua
