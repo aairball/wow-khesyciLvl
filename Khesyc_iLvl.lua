@@ -1,138 +1,61 @@
--- ****************************************************************************************************
--- Change Log:
--- Version 5.5.261013
--- 
--- 2026-10-13
--- Updated interface number for 12.1.5
--- Updated GetItemInfo references to C_Item.GetItemInfo
---
--- 2026-07-17
--- Updated interface number for 12.0.7
---
--- 2026-03-26
--- Implemented some changes as proposed by gazette2 on CurseForge
---   These most seem like innoculous changes that will have minimal if any impact, but one
---   of the change does slow the wait for inspect from 0.1 seconds to 0.5 seconds which will
---   put less strain on lower powered systems.
--- 
--- 2026-03-25
--- Removed previous update - added better error handling that will actually solve the issue.
--- Updated gem and enchant counts for Midnight.
--- 
--- 2026-03-01
--- Added condition that will stop adding data to the tooltip when in combat
--- Updated interface number for Midnight 12.0.1
---
--- 2026-01-20
--- Updated interface number for Midnight!
---
--- 2025-08-16
--- Removed head enchant tracking
---
--- 2025-08-05
--- Updated interface number for 11.2.0
---
--- 2025-07-28
--- Moved Settings to a new file "Khesyc_iLvl_Settings.lua"
--- Added option to switch iLvl color by comparison to other gear used
--- Corrected name of the "Show M+" checkbox in the options
--- Fixed a reference to a variable that was sometimes returning nil
--- Removed a bunch of old comments from the change log
---
--- 2025-04-19
--- Add option to include Blizzard's internal Mythic Plus Rating
--- 
--- 2025-03-15
--- Updated interface number for 11.1.0 - I know, I'm late...
--- 
--- 2024-10-25
--- Updated interface number for 11.0.5
--- Updated gem and enchant flags for The War Within (finally)
---
--- 2024-08-13
--- Updated interface number for 11.0.2
--- Updated GetAddonMetadata -> C_AddOns.GetAddonMetadata
---
--- 2024-07-28
--- Found a fix to the 11.0 Settings API update thanks to Tealc_1899 on CurseForge.
---
--- 2024-07-25
--- Updated interface number for 11.0.0
--- Disabled Blizzard Options UI to prevent constant errors
---
--- 2024-02-01
--- Added enchants on rings since they were missing
---
--- 2024-01-16
--- Increased version number for new major build (I should have done this on the last build...)
--- Fixed a bug that caused a LUA error on the first time the character pane is opened per toon login
---
--- 2024-01-03
--- Updated interface number for 10.2.5
--- Added ShowWeapons feature with toggle in Interface Options to show weapon(s) iLvl in the tooltip
--- ****************************************************************************************************
-
 --slash commands
-local ki_debug = false;
-SLASH_KHESYCILVL1 = "/ki";
-SlashCmdList["KHESYCILVL"] = function(msg)
-	if (msg == "debug") then
-		if (ki_debug) then
-			print("Khes'yc iLvl - Debug Mode: Disabled");
-			ki_debug = false;
-		else
-			print("Khes'yc iLvl - Debug Mode: Enabled");
-			ki_debug = true;
+	local ki_debug = false;
+	SLASH_KHESYCILVL1 = "/ki";
+	SlashCmdList["KHESYCILVL"] = function(msg)
+		if (msg == "debug") then
+			if (ki_debug) then
+				print("Khes'yc iLvl - Debug Mode: Disabled");
+				ki_debug = false;
+			else
+				print("Khes'yc iLvl - Debug Mode: Enabled");
+				ki_debug = true;
+			end
+
+		elseif (msg ~= nil and msg ~= "") then
+			print("Khes'yc iLvl - Command Unknown: " .. msg);
 		end
-
-	elseif (msg ~= nil and msg ~= "") then
-		print("Khes'yc iLvl - Command Unknown: " .. msg);
 	end
-end
-
---activate dev mode - caution: not all features will work fully
-local ki_dev = false;
 
 --declarations
-local addon = ...;
-local addonTitle = C_AddOns.GetAddOnMetadata(addon, "Title");
-local addonVersion = C_AddOns.GetAddOnMetadata(addon, "Version");
-local isWaiting = false;
-local name = "";
-local scanName = "";
-local realm = "";
-local scanRealm = "";
-local iLvl = "0";
-local weapiLvl = "0";
-local mPlusRating = "0";
-local gear = {};
-local playerGear = {};
-local slots = {"MainHand", "SecondaryHand", "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1"};
-local enchants = {};
-local gems = {};
+	local addon = ...;
+	local addonTitle = C_AddOns.GetAddOnMetadata(addon, "Title");
+	local addonVersion = C_AddOns.GetAddOnMetadata(addon, "Version");
+	local isWaiting = false;
+	local name = "";
+	local scanName = "";
+	local realm = "";
+	local scanRealm = "";
+	local iLvl = "0";
+	local weapiLvl = "0";
+	local mPlusRating = "0";
+	local gear = {};
+	local playerGear = {};
+	local slots = {"MainHand", "SecondaryHand", "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1"};
+	local enchants = {};
+	local gems = {};
 
 --Create event handler frame
-local ki_Event = CreateFrame("frame", "ki_Event");
-ki_Event:RegisterEvent("VARIABLES_LOADED");
-ki_Event:RegisterEvent("PLAYER_EQUIPMENT_CHANGED");
+	local ki_Event = CreateFrame("frame", "ki_Event");
+	ki_Event:RegisterEvent("VARIABLES_LOADED");
+	ki_Event:RegisterEvent("PLAYER_EQUIPMENT_CHANGED");
 
-ki_Event:SetScript("OnEvent", function(self, event, ...)
-	if (event == "VARIABLES_LOADED") then
-		KhesyciLvlInit();
-		ki_Event:UnregisterEvent("VARIABLES_LOADED");
-		ki_Event:RegisterEvent("UPDATE_MOUSEOVER_UNIT");
-	elseif (event == "UPDATE_MOUSEOVER_UNIT") then
-		if not isWaiting then
-			KhesyciLvlCheckName();
+	ki_Event:SetScript("OnEvent", function(self, event, ...)
+		if (event == "VARIABLES_LOADED") then
+			KhesyciLvlInit();
+			ki_Event:UnregisterEvent("VARIABLES_LOADED");
+			ki_Event:RegisterEvent("UPDATE_MOUSEOVER_UNIT");
+		elseif (event == "UPDATE_MOUSEOVER_UNIT") then
+			if not isWaiting then
+				KhesyciLvlCheckName();
+			end
+		elseif (event == "INSPECT_READY") then
+			KhesyciLvlInspect(...);
+			ki_Event:UnregisterEvent("INSPECT_READY");
+			ki_Event:RegisterEvent("UPDATE_MOUSEOVER_UNIT");
+		elseif (event == "PLAYER_EQUIPMENT_CHANGED") then
+			KhesyciLvlScanPlayer();
 		end
-	elseif (event == "INSPECT_READY") then
-		KhesyciLvlInspect(...);
-		ki_Event:UnregisterEvent("INSPECT_READY");
-		ki_Event:RegisterEvent("UPDATE_MOUSEOVER_UNIT");
-	elseif (event == "PLAYER_EQUIPMENT_CHANGED") then
-		KhesyciLvlScanPlayer();
-	end
-end);
+	end);
 
 --Initialize
 function KhesyciLvlInit()
@@ -169,6 +92,7 @@ end
 
 function KhesyciLvlGetMouseoverName()
 	local mouseName, mouseRealm = UnitName("mouseover");
+	if (issecretvalue(mouseName)) then print("debug: name is secret") end
 	if (mouseRealm == nil or mouseRealm == '') then
 		mouseRealm = GetRealmName();
 	end
@@ -208,6 +132,7 @@ end
 function KhesyciLvlCheckName()
 	if (UnitIsPlayer("mouseover") and UnitIsFriend("player", "mouseover") and isWaiting == false) then
 		local newName, newRealm = KhesyciLvlGetMouseoverName();
+		if (newName == nil) then return end
 		if not KhesyciLvlVerifyScanned(newName, newRealm) then
 			--target is a new player - initiate wait to verify if cursor is just "passing over" target
 			if (ki_debug) then print("Khes'yc iLvl: Check Name - New Target") end
@@ -232,6 +157,7 @@ function KhesyciLvlInspect(guid)
 	if UnitIsPlayer("mouseover") and UnitIsFriend("player", "mouseover") then
 		--get the current mouseover target
 		local newName, newRealm = KhesyciLvlGetMouseoverName();
+		if (newName == nil) then return end
 
 		--make sure that our mouseover target still matches our inspect target
 		if KhesyciLvlVerifyScanned(newName, newRealm) then
@@ -335,12 +261,6 @@ function KhesyciLvlAddLineToTooltip(self)
 	end
 end
 --end: add inspect item level data to tooltips
-
-function KhesyciLvlPrintTable(table)
-	for k, v in pairs(table) do
-		print(k .. " : " .. v);
-	end
-end
 
 --start: hook to the character pane opening
 local ki_title;
